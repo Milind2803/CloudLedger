@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudLedger</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0f5a50;--dark:#0b4038;--amber:#f7b21a;--card:#ffffff;--ink:#1d2b2a;--mut:#5d6f6c;--red:#e5484d;--grn:#2fa866;--yel:#e8a912}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#eef3f2;color:var(--ink)}
+header{background:var(--amber);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:24px;letter-spacing:1px}
+header small{display:block;font-size:11px;font-weight:600}
+nav{background:var(--bg);padding:8px 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav button{background:#e3ecf7;border:1px solid #8fa3bf;border-radius:3px;padding:6px 12px;cursor:pointer;font-weight:600}
+nav button.on{background:var(--amber)}
+nav input{margin-left:auto;padding:5px}
+main{max-width:1000px;margin:18px auto;padding:0 14px}
+.card{background:var(--card);border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px #0002}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi b{display:block;font-size:22px;margin-top:4px}
+.kpi span{color:var(--mut);font-size:13px}
+label{display:block;font-size:13px;font-weight:600;margin:8px 0 3px}
+input,select{width:100%;padding:8px;border:1px solid #b9c7c4;border-radius:4px}
+button.pri{background:var(--bg);color:#fff;border:0;padding:9px 18px;border-radius:4px;cursor:pointer;margin-top:12px;font-weight:600}
+button.sm{padding:3px 9px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px;border-bottom:1px solid #dfe7e5;text-align:left}
+th{background:#e4efec}
+.bar{background:#dfe7e5;border-radius:5px;height:12px;overflow:hidden}
+.bar i{display:block;height:100%}
+#msg{position:fixed;top:12px;right:12px;background:#222;color:#fff;padding:10px 16px;border-radius:6px;display:none;z-index:9;max-width:320px}
+#msg.err{background:var(--red)}
+.hide{display:none}
+.auth{max-width:380px;margin:40px auto}
+.tabs{display:flex;gap:8px;margin-bottom:8px}
+.tabs button{flex:1;padding:8px;border:1px solid #b9c7c4;background:#fff;cursor:pointer;font-weight:600}
+.tabs button.on{background:var(--amber)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+</style>
+</head>
+<body>
+<header><div><h1>CLOUDLEDGER</h1><small>SMART EXPENSE AND BUDGET MANAGEMENT SYSTEM</small></div>
+<div id="who"></div></header>
+<div id="msg"></div>
+
+<!-- ---------- login / register ---------- -->
+<section id="auth" class="auth card">
+  <div class="tabs"><button id="tL" class="on" onclick="authTab('L')">Login</button><button id="tR" onclick="authTab('R')">Register</button></div>
+  <div id="fR" class="hide"><label>Full name</label><input id="rName"></div>
+  <label>E-mail</label><input id="aEmail" type="email">
+  <label>Password</label><input id="aPass" type="password" onkeydown="if(event.key==='Enter')doAuth()">
+  <button class="pri" onclick="doAuth()" id="aBtn">Login</button>
+</section>
+
+<!-- ---------- application ---------- -->
+<div id="app" class="hide">
+<nav>
+  <button data-t="dash" class="on">Dashboard</button><button data-t="txn">Transactions</button>
+  <button data-t="bud">Budgets</button><button data-t="rec">Recurring</button>
+  <button data-t="rep">Reports</button><button data-t="adm" id="admBtn" class="hide">Admin</button>
+  <button onclick="logout()">Logout</button>
+  <input type="month" id="month" onchange="refresh()">
+</nav>
+<main>
+ <section id="dash">
+  <div class="grid" id="kpis"></div><br>
+  <div class="two">
+    <div class="card"><b>Income vs Expense (6 months)</b><canvas id="cTrend"></canvas></div>
+    <div class="card"><b>Expense by category</b><canvas id="cCat"></canvas></div>
+  </div>
+ </section>
+
+ <section id="txn" class="hide">
+  <div class="card"><b>Add transaction</b>
+   <div class="grid">
+    <div><label>Type</label><select id="tType" onchange="fillCats()"><option>EXPENSE</option><option>INCOME</option></select></div>
+    <div><label>Category</label><select id="tCat"></select></div>
+    <div><label>Amount (Rs.)</label><input id="tAmt" type="number" step="0.01"></div>
+    <div><label>Date</label><input id="tDate" type="date"></div>
+    <div><label>Description</label><input id="tDesc"></div>
+   </div><button class="pri" onclick="addTxn()">Save</button></div>
+  <div class="card"><b>Transactions of the selected month</b>
+   <table><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Description</th><th></th></tr></thead><tbody id="tBody"></tbody></table></div>
+ </section>
+
+ <section id="bud" class="hide">
+  <div class="card"><b>Set monthly budget</b>
+   <div class="grid"><div><label>Category</label><select id="bCat"></select></div>
+   <div><label>Limit (Rs.)</label><input id="bLim" type="number" step="0.01"></div></div>
+   <button class="pri" onclick="addBudget()">Save budget for selected month</button></div>
+  <div class="card"><b>Budget usage</b><div id="bList"></div></div>
+ </section>
+
+ <section id="rec" class="hide">
+  <div class="card"><b>Add recurring expense</b>
+   <div class="grid"><div><label>Description</label><input id="rDesc"></div>
+   <div><label>Category</label><select id="rCat"></select></div>
+   <div><label>Amount (Rs.)</label><input id="rAmt" type="number" step="0.01"></div>
+   <div><label>Frequency</label><select id="rFreq"><option>MONTHLY</option><option>QUARTERLY</option><option>YEARLY</option></select></div>
+   <div><label>Next due date</label><input id="rDue" type="date"></div></div>
+   <button class="pri" onclick="addRec()">Add</button></div>
+  <div class="card"><table><thead><tr><th>Description</th><th>Category</th><th>Amount</th><th>Cycle</th><th>Next due</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div>
+ </section>
+
+ <section id="rep" class="hide">
+  <div class="card"><b>Monthly report for the selected month</b><p>Download the report or have it e-mailed to you.</p>
+   <button class="pri" onclick="dl('pdf')">Download PDF</button>
+   <button class="pri" onclick="dl('excel')">Download Excel</button>
+   <button class="pri" onclick="mailRep()">E-mail me the report</button></div>
+ </section>
+
+ <section id="adm" class="hide">
+  <div class="card"><b>System statistics</b><div id="stats"></div>
+   <button class="pri" onclick="runJob()">Run recurring-expense job now</button></div>
+  <div class="card"><b>Users</b><table><thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+ </section>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let token=localStorage.getItem('cl_token'), me=JSON.parse(localStorage.getItem('cl_me')||'null'), cats=[], charts={}, mode='L';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'Rs. '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function toast(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display='block';setTimeout(()=>m.style.display='none',3500)}
+
+async function api(path,opt={}){
+  const h={'Content-Type':'application/json'}; if(token)h.Authorization='Bearer '+token;
+  const r=await fetch(path,{...opt,headers:h});
+  if(r.status===401&&token){logout('Your session has expired. Please login again.');throw new Error('session')}
+  if(!r.ok){let m='Error '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}
+  return r.json();
+}
+async function run(fn){try{await fn()}catch(e){if(e.message!=='session')toast(e.message,true)}}
+
+function authTab(m){mode=m;$('tL').className=m==='L'?'on':'';$('tR').className=m==='R'?'on':'';
+  $('fR').className=m==='R'?'':'hide';$('aBtn').textContent=m==='L'?'Login':'Register'}
+function doAuth(){run(async()=>{
+  const body=mode==='L'?{email:$('aEmail').value,password:$('aPass').value}
+    :{fullName:$('rName').value,email:$('aEmail').value,password:$('aPass').value};
+  const r=await api(mode==='L'?'/api/auth/login':'/api/auth/register',{method:'POST',body:JSON.stringify(body)});
+  token=r.token;me=r;localStorage.setItem('cl_token',token);localStorage.setItem('cl_me',JSON.stringify(me));
+  toast('Welcome '+r.fullName);start();})}
+function logout(msg){token=null;me=null;localStorage.clear();$('app').className='hide';$('auth').className='auth card';
+  $('who').textContent='';if(msg)toast(msg,true)}
+
+function start(){
+  $('auth').className='hide';$('app').className='';
+  $('who').innerHTML='<b>'+esc(me.fullName)+'</b> ('+esc(me.role)+')';
+  $('admBtn').className=me.role==='ADMIN'?'':'hide';
+  if(!$('month').value)$('month').value=new Date().toISOString().slice(0,7);
+  $('tDate').value=new Date().toISOString().slice(0,10);
+  run(async()=>{cats=await api('/api/categories');fillCats();fillSel('bCat','EXPENSE');fillSel('rCat','EXPENSE');refresh()});
+}
+function fillSel(id,type){$(id).innerHTML=cats.filter(c=>c.type===type).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+function fillCats(){fillSel('tCat',$('tType').value)}
+
+document.querySelectorAll('nav button[data-t]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button[data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  ['dash','txn','bud','rec','rep','adm'].forEach(s=>$(s).className=s===b.dataset.t?'':'hide');refresh()});
+const tab=()=>document.querySelector('nav button.on[data-t]').dataset.t;
+function refresh(){run(async()=>{const t=tab();
+  if(t==='dash')await loadDash();if(t==='txn')await loadTxn();if(t==='bud')await loadBud();
+  if(t==='rec')await loadRec();if(t==='adm')await loadAdmin();})}
+
+function chart(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),cfg)}
+async function loadDash(){
+  const m=$('month').value;
+  const [s,c,t]=await Promise.all([api('/api/dashboard/summary?month='+m),api('/api/dashboard/categories?month='+m),api('/api/dashboard/trend?month='+m)]);
+  $('kpis').innerHTML=[['Total income',money(s.income)],['Total expense',money(s.expense)],['Net savings',money(s.savings)],['Savings rate',s.savingsRate+' %']]
+    .map(k=>`<div class="card kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('');
+  chart('cTrend',{type:'bar',data:{labels:t.map(x=>x.month),datasets:[{label:'Income',data:t.map(x=>x.income),backgroundColor:'#2fa866'},{label:'Expense',data:t.map(x=>x.expense),backgroundColor:'#f28b50'}]}});
+  chart('cCat',{type:'doughnut',data:{labels:c.map(x=>x.category),datasets:[{data:c.map(x=>x.amount),backgroundColor:['#f7b21a','#46c37b','#5aa9e6','#e5484d','#b58be6','#f28b50','#9ad0c2','#888']}]}});
+}
+async function loadTxn(){
+  const l=await api('/api/transactions?month='+$('month').value);
+  $('tBody').innerHTML=l.map(t=>`<tr><td>${t.txnDate}</td><td>${t.type}</td><td>${esc(t.category.name)}</td><td>${money(t.amount)}</td><td>${esc(t.description)}</td><td><button class="sm" onclick="delTxn(${t.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="6">No transactions</td></tr>';
+}
+function addTxn(){run(async()=>{
+  await api('/api/transactions',{method:'POST',body:JSON.stringify({categoryId:+$('tCat').value,amount:$('tAmt').value,type:$('tType').value,description:$('tDesc').value,txnDate:$('tDate').value})});
+  toast('Transaction saved successfully.');$('tAmt').value='';$('tDesc').value='';loadTxn()})}
+function delTxn(id){run(async()=>{await api('/api/transactions/'+id,{method:'DELETE'});loadTxn()})}
+async function loadBud(){
+  const l=await api('/api/budgets/status?month='+$('month').value);
+  $('bList').innerHTML=l.map(b=>{const col=b.percent>=100?'var(--red)':b.percent>=80?'var(--yel)':'var(--grn)';
+    return `<p><b>${esc(b.category)}</b> &nbsp; ${money(b.spent)} of ${money(b.limit)} (${b.percent}%) <button class="sm" onclick="delBud(${b.budgetId})">x</button>
+    <div class="bar"><i style="width:${Math.min(b.percent,100)}%;background:${col}"></i></div></p>`}).join('')||'No budgets for this month.';
+}
+function addBudget(){run(async()=>{
+  await api('/api/budgets',{method:'POST',body:JSON.stringify({categoryId:+$('bCat').value,monthYear:$('month').value,limitAmount:$('bLim').value})});
+  toast('Budget saved.');loadBud()})}
+function delBud(id){run(async()=>{await api('/api/budgets/'+id,{method:'DELETE'});loadBud()})}
+async function loadRec(){
+  const l=await api('/api/recurring');
+  $('rBody').innerHTML=l.map(r=>`<tr><td>${esc(r.description)}</td><td>${esc(r.category.name)}</td><td>${money(r.amount)}</td><td>${r.frequency}</td><td>${r.nextDueDate}</td><td><button class="sm" onclick="delRec(${r.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="6">No recurring expenses</td></tr>';
+}
+function addRec(){run(async()=>{
+  await api('/api/recurring',{method:'POST',body:JSON.stringify({description:$('rDesc').value,categoryId:+$('rCat').value,amount:$('rAmt').value,frequency:$('rFreq').value,nextDueDate:$('rDue').value})});
+  toast('Recurring expense added.');loadRec()})}
+function delRec(id){run(async()=>{await api('/api/recurring/'+id,{method:'DELETE'});loadRec()})}
+function dl(kind){run(async()=>{
+  const m=$('month').value;const r=await fetch(`/api/reports/${m}/${kind}`,{headers:{Authorization:'Bearer '+token}});
+  if(!r.ok)throw new Error('Could not create the report.');
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=`CloudLedger-${m}.${kind==='pdf'?'pdf':'xlsx'}`;a.click()})}
+function mailRep(){run(async()=>{const r=await api(`/api/reports/${$('month').value}/email`,{method:'POST'});toast(r.message)})}
+async function loadAdmin(){
+  const [s,u]=await Promise.all([api('/api/admin/stats'),api('/api/admin/users')]);
+  $('stats').innerHTML=`Users: <b>${s.users}</b> &nbsp; Transactions: <b>${s.transactions}</b> &nbsp; Reports generated: <b>${s.reportsGenerated}</b>`;
+  $('uBody').innerHTML=u.map(x=>`<tr><td>${x.id}</td><td>${esc(x.fullName)}</td><td>${esc(x.email)}</td><td>${x.role}</td><td>${x.enabled?'Active':'Disabled'}</td>
+   <td><button class="sm" onclick="setUser(${x.id},${!x.enabled})">${x.enabled?'Disable':'Enable'}</button></td></tr>`).join('');
+}
+function setUser(id,en){run(async()=>{await api(`/api/admin/users/${id}/status?enabled=${en}`,{method:'PUT'});loadAdmin()})}
+function runJob(){run(async()=>{const r=await api('/api/admin/jobs/recurring',{method:'POST'});toast(r.created+' recurring transaction(s) created.')})}
+
+if(token&&me)start();
+</script>
+</body>
+</html>
