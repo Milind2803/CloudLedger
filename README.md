@@ -2,7 +2,7 @@
 
 Java 17 · Spring Boot 3 · Spring Security (JWT) · Spring Data JPA · MySQL · Docker
 
-## Features
+## Features.
 - Register / login with JWT, roles USER and ADMIN (BCrypt passwords)
 - Income and expense transactions, default and custom categories
 - Monthly category budgets with alerts at 80 % and 100 % (e-mail)
